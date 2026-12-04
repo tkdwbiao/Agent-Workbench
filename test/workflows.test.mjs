@@ -52,6 +52,14 @@ test('GitHub releases do not require npm credentials or publish an upstream pack
   assert.match(read('.github/workflows/release-check.yml'), /'session_engine\/\*\*'/);
 });
 
+test('CI retains matrix test logs while propagating pipeline failures', () => {
+  const workflow = read('.github/workflows/test.yml');
+  assert.match(workflow, /set -euo pipefail/);
+  assert.match(workflow, /npm test 2>&1 \| tee out\/ci\/unit-tests\.log/);
+  assert.match(workflow, /name: Retain test output\s+if: always\(\)/);
+  assert.ok(workflow.includes('name: test-logs-${{ matrix.os }}-node-${{ matrix.node }}'));
+});
+
 test('documentation checks run without Pages and deployments require explicit opt-in', () => {
   const workflow = read('.github/workflows/docs.yml');
   assert.match(workflow, /pull_request:/);

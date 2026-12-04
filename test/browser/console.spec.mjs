@@ -11,7 +11,12 @@ const test = base.extend({
   app: async ({}, use) => {
     const root = mkdtempSync(join(tmpdir(), 'ap-browser-'));
     const env = { ...isolatedEnv(root), PATH: '', Path: '' };
-    // Detection fixtures are configuration markers, never real host executables.
+    // A config directory alone is deliberately treated as leftovers, not an
+    // installed host. This inert, non-executable file only supplies a detection
+    // fixture; no real Pi installation or user profile is used.
+    const piBin = join(env.APPDATA, 'npm', process.platform === 'win32' ? 'pi.cmd' : 'pi');
+    mkdirSync(join(env.APPDATA, 'npm'), { recursive: true });
+    writeFileSync(piBin, 'CI detection fixture: must never execute\n');
     mkdirSync(join(env.PI_CODING_AGENT_DIR, 'extensions'));
     writeFileSync(join(env.CODEX_HOME, 'config.toml'), '# user config\n');
     writeFileSync(join(env.CLAUDE_CONFIG_DIR, 'settings.json'), '{}');
