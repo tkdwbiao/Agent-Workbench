@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { resolve, join } from 'node:path';
 import { isolatedEnv } from '../lib/environment.mjs';
+import { DEFAULT_SESSION_REPLACEMENT } from '../lib/session-settings.mjs';
 
 let python;
 for (const cmd of ['python3','python',...(process.platform === 'win32' ? ['py'] : [])]) {
@@ -32,6 +33,12 @@ async function stop(){const current=child;child=null;if(current && current.exitC
 async function request(action,payload,status=200){const r=await fetch(`${base}/api/sessions/${action}`,{method:payload?'POST':'GET',headers:{'content-type':'application/json'},body:payload?JSON.stringify(payload):undefined});const value=await r.json();assert.equal(r.status,status,JSON.stringify(value));return value;}
 test.after(async()=>{await stop();rmSync(sandbox,{recursive:true,force:true});});
 
+test('Python engine and Node settings agree on the default replacement',{skip:!python},()=>{
+  const result=spawnSync(python,['-I','-B',resolve('session_engine/bridge.py')],{env,input:JSON.stringify({action:'status'}),encoding:'utf8',timeout:10000});
+  assert.equal(result.status,0,result.stderr||result.stdout);
+  assert.equal(JSON.parse(result.stdout).replacement,DEFAULT_SESSION_REPLACEMENT);
+});
+
 test('session engine standard-library regression suite',{skip:!python},()=>{
   const result=spawnSync(python,['-B',resolve('test/session_engine_test.py'),'-v'],{env,encoding:'utf8',timeout:30000});
   assert.equal(result.status,0,result.stderr||result.stdout);
@@ -44,12 +51,16 @@ test('compiled-resource session engine extracts the complete snapshot without a 
   const script=`globalThis.__AGENT_PURGE_FILES=${JSON.stringify(resources)}; const {sessionAction}=await import(${JSON.stringify(pathToFileURL(join(source,'lib/sessions.mjs')).href)}); const status=await sessionAction('status'); if(!status.available)throw new Error(JSON.stringify(status)); console.log(JSON.stringify(status));`;
   const result=spawnSync(process.execPath,['--input-type=module','-e',script],{cwd:sandbox,env,encoding:'utf8',timeout:30000});
   assert.equal(result.status,0,result.stderr||result.stdout);
-  assert.equal(JSON.parse(result.stdout).available,true);
+  const status=JSON.parse(result.stdout);
+  assert.equal(status.available,true);
+  assert.equal(status.replacement,DEFAULT_SESSION_REPLACEMENT);
 });
 
 test('session HTTP lifecycle: names, manual preview/patch/restore, CAS and same-origin',{skip:!python},async()=>{
   await start();
-  assert.equal((await request('status')).available,true);
+  const status=await request('status');
+  assert.equal(status.available,true);
+  assert.equal(status.replacement,DEFAULT_SESSION_REPLACEMENT);
   assert.equal((await fetch(`${base}/sessions.js`)).status,200);
   const listing=await request('list',{scan:true});
   assert.equal(listing.sessions.length,1);assert.equal(listing.sessions[0].title,'Named Session');
