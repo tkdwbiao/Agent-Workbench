@@ -40,7 +40,7 @@ class SessionEngineTest(unittest.TestCase):
         # A blank physical line must not shift manual target mapping.
         self.raw = ('\n' + '\n'.join(json.dumps(r, ensure_ascii=False) for r in self.rows) + '\n').encode()
         self.path.write_bytes(self.raw)
-        (self.path.parent.parent / 'session_index.jsonl').write_text(json.dumps({'id': '01a23b32-0701-7872-b328-c57c6c0f5d98', 'thread_name': 'Codex Session Patcher'}))
+        (self.path.parent.parent / 'session_index.jsonl').write_text(json.dumps({'id': '01a23b32-0701-7872-b328-c57c6c0f5d98', 'thread_name': 'Codex Session Patcher'}), encoding='utf-8')
         self.entry = b.inventory()[0][0]
 
     def tearDown(self):
@@ -66,6 +66,28 @@ class SessionEngineTest(unittest.TestCase):
         self.assertEqual(detail['messages'][1]['lines'], [4,5])
         self.assertEqual(detail['detected'], 1)
         self.assertEqual(detail['reasoning'], 1)
+
+    def test_utf8_backup_metadata_ignores_platform_default_encoding(self):
+        title = '中文会话与备份'
+        (self.path.parent.parent / 'session_index.jsonl').write_text(
+            json.dumps({'id': self.entry['session_id'], 'thread_name': title}, ensure_ascii=False), encoding='utf-8')
+        self.entry = b.inventory()[0][0]
+        # Emulate a non-UTF-8 Windows locale even on a UTF-8 developer machine.
+        original_open = Path.open
+
+        def locale_open(path, mode='r', buffering=-1, encoding=None, errors=None, newline=None):
+            if 'b' not in mode and encoding in (None, 'locale'):
+                encoding = 'cp1252'
+            return original_open(path, mode, buffering, encoding, errors, newline)
+
+        with patch.object(Path, 'open', locale_open):
+            _, result = self.apply(self.options())
+            self.assertEqual(self.request('backups')['backups'][0]['title'], title)
+            detail = self.request('detail')
+            self.assertNotIn('backup_diff_error', detail)
+            self.assertTrue(detail['backup_diff']['changes'])
+            self.request('restore', expected_revision=result['new_revision'], backup_id=result['backup']['id'])
+            self.assertEqual(self.path.read_bytes(), self.raw)
 
     def test_recent_listing_filters_before_opening_old_sessions_and_scans_only_selected_group(self):
         cutoff = (datetime.now().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=1)).timestamp()
@@ -140,7 +162,7 @@ class SessionEngineTest(unittest.TestCase):
             json.dumps({'subagent': 'review'}), json.dumps('subagent'),
         ]):
             path = self.path.with_name(f'child-{index}.jsonl')
-            path.write_text(json.dumps({'type':'session_meta','payload':{'source':source}})+'\n'+self.raw.decode())
+            path.write_text(json.dumps({'type':'session_meta','payload':{'source':source}})+'\n'+self.raw.decode(), encoding='utf-8')
             children.append(path)
         archive = self.path.parent.parent / 'archived_sessions'
         archive.mkdir()
@@ -150,7 +172,7 @@ class SessionEngineTest(unittest.TestCase):
         project = self.root / '.claude/projects/project'
         project.mkdir(parents=True)
         main = project / 'main.jsonl'
-        main.write_text(json.dumps({'type':'user','isSidechain':False,'message':{'content':'正常主会话'}})+'\n')
+        main.write_text(json.dumps({'type':'user','isSidechain':False,'message':{'content':'正常主会话'}})+'\n', encoding='utf-8')
         for name, metadata in [
             ('main/subagents/agent-one.jsonl', {}), ('agent-legacy.jsonl', {}),
             ('sidechain.jsonl', {'isSidechain':True}), ('agent-meta.jsonl', {'agentId':'abc'}),
@@ -158,7 +180,7 @@ class SessionEngineTest(unittest.TestCase):
         ]:
             path = project / name
             path.parent.mkdir(parents=True,exist_ok=True)
-            path.write_text(json.dumps({'type':'assistant',**metadata,'message':{'content':'抱歉'}})+'\n')
+            path.write_text(json.dumps({'type':'assistant',**metadata,'message':{'content':'抱歉'}})+'\n', encoding='utf-8')
             children.append(path)
         before = {path:path.read_bytes() for path in [self.path,main,*children]}
         for scan in [False,True]:
@@ -221,7 +243,7 @@ class SessionEngineTest(unittest.TestCase):
         rows = copy.deepcopy(self.rows)
         rows[2]['payload']['content'][0]['text'] = long_text
         rows[3]['payload']['item']['content'][0]['text'] = long_text
-        self.path.write_text('\n'+'\n'.join(json.dumps(row) for row in rows)+'\n')
+        self.path.write_text('\n'+'\n'.join(json.dumps(row) for row in rows)+'\n', encoding='utf-8')
         self.apply(self.options())
         before = self.path.read_bytes()
         diff = self.request('detail')['backup_diff']
@@ -307,7 +329,7 @@ class SessionEngineTest(unittest.TestCase):
         with self.assertRaises(b.RequestError):
             self.request('patch',**dict(opts,user_clear_lines=[6]),preview_token=preview['preview_token'])
         result=self.request('patch',**opts,preview_token=preview['preview_token'])
-        after=[json.loads(l) for l in self.path.read_text().splitlines() if l.strip()]
+        after=[json.loads(l) for l in self.path.read_text(encoding='utf-8').splitlines() if l.strip()]
         self.assertEqual(after[1]['payload']['content'][0]['text'],'')
         self.assertEqual(after[2]['payload']['item']['content'][0]['text'],'')
         self.assertEqual(after[1]['payload']['content'][1],rows[1]['payload']['content'][1])
@@ -326,27 +348,27 @@ class SessionEngineTest(unittest.TestCase):
 
     def test_clear_legacy_user_input_and_reject_non_user_or_invalid_selections(self):
         rows=[{'type':'event_msg','payload':{'type':'user_message','message':'legacy user','images':['keep']}}]+self.rows
-        self.path.write_text('\n'.join(json.dumps(r) for r in rows)+'\n')
+        self.path.write_text('\n'.join(json.dumps(r) for r in rows)+'\n', encoding='utf-8')
         opts=dict(expected_revision=self.request('detail')['revision'],selected_lines=[],clean_reasoning=False)
         for selection in [None, [True], [0], [-1], [1,1], [4], [999]]:
             with self.assertRaises(b.RequestError):
                 self.request('preview',**opts,user_clear_lines=selection)
         _,result=self.apply(dict(opts,user_clear_lines=[1]))
-        self.assertEqual(json.loads(self.path.read_text().splitlines()[0])['payload'],{'type':'user_message','message':'','images':['keep']})
+        self.assertEqual(json.loads(self.path.read_text(encoding='utf-8').splitlines()[0])['payload'],{'type':'user_message','message':'','images':['keep']})
         self.assertEqual(result['user_cleared'],1)
 
     def test_clear_claude_user_text_preserves_tools_attachments_ids(self):
         path=self.root/'.claude/projects/project/user.jsonl';path.parent.mkdir(parents=True)
         rows=[{'type':'user','uuid':'u','parentUuid':'parent','message':{'role':'user','content':[{'type':'text','text':'first'},{'type':'tool_result','tool_use_id':'tool','content':'keep result'},{'type':'image','source':{'data':'keep'}},{'type':'text','text':'second'}]}},
               {'type':'assistant','message':{'role':'assistant','content':[{'type':'text','text':'keep reply'}]}}]
-        raw='\n'.join(json.dumps(r) for r in rows)+'\n';path.write_text(raw)
+        raw='\n'.join(json.dumps(r) for r in rows)+'\n';path.write_text(raw, encoding='utf-8')
         self.entry=next(e for e in b.inventory()[0] if e['format']=='claude_code')
         _,result=self.apply(dict(expected_revision=self.request('detail')['revision'],selected_lines=[],user_clear_lines=[1],clean_reasoning=False))
-        after=json.loads(path.read_text().splitlines()[0]);self.assertEqual(after['uuid'],'u');self.assertEqual(after['parentUuid'],'parent')
+        after=json.loads(path.read_text(encoding='utf-8').splitlines()[0]);self.assertEqual(after['uuid'],'u');self.assertEqual(after['parentUuid'],'parent')
         self.assertEqual([x['text'] for x in after['message']['content'] if x['type']=='text'],['',''])
         self.assertEqual(after['message']['content'][1:3],rows[0]['message']['content'][1:3])
         self.request('restore',expected_revision=result['new_revision'],backup_id=result['backup']['id'])
-        self.assertEqual(path.read_text(),raw)
+        self.assertEqual(path.read_text(encoding='utf-8'),raw)
 
     def test_scan_custom_keywords_and_no_writes(self):
         result = b.handle({'action':'list','scan':True,'keywords':['Normal reply']})
@@ -378,7 +400,7 @@ class SessionEngineTest(unittest.TestCase):
         path = self.root / '.claude/projects/project/c.jsonl'
         path.parent.mkdir(parents=True)
         msg = {'type':'assistant','uuid':'u','message':{'role':'assistant','content':[{'type':'text','text':'first'},{'type':'thinking','thinking':'hidden'},{'type':'tool_use','id':'tool'},{'type':'text','text':'second'}]}}
-        path.write_text(json.dumps(msg)+'\n')
+        path.write_text(json.dumps(msg)+'\n', encoding='utf-8')
         entry = next(e for e in b.inventory()[0] if e['format']=='claude_code')
         self.entry = entry
         opts = dict(expected_revision=self.request('detail')['revision'],selected_lines=[1],replacement='new',clean_reasoning=True)
@@ -386,7 +408,7 @@ class SessionEngineTest(unittest.TestCase):
         diff = self.request('detail')['backup_diff']
         self.assertEqual(diff['reasoning_removed'],1)
         self.assertEqual(diff['changes'][0]['original_content'],'first\nsecond')
-        content = json.loads(path.read_text())['message']['content']
+        content = json.loads(path.read_text(encoding='utf-8'))['message']['content']
         self.assertEqual([c['text'] for c in content if c['type']=='text'],['new'])
         self.assertEqual([c['id'] for c in content if c['type']=='tool_use'],['tool'])
         self.assertFalse(any(c['type']=='thinking' for c in content))

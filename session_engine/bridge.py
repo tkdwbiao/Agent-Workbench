@@ -430,7 +430,7 @@ def list_backups(entry):
             continue
         try:
             require_regular_or_missing(child / 'manifest.json')
-            manifest = json.loads((child / 'manifest.json').read_text())
+            manifest = json.loads((child / 'manifest.json').read_text(encoding='utf-8'))
             if manifest['session'] == entry['id']:
                 result.append(manifest)
         except (OSError, ValueError, KeyError):
@@ -451,14 +451,14 @@ def backup_difference(entry, loaded):
         raise RequestError('备份不能是符号链接')
     if entry['format'] == 'opencode':
         require_regular_or_missing(directory / 'snapshot.json')
-        snapshot = json.loads((directory / 'snapshot.json').read_text())
+        snapshot = json.loads((directory / 'snapshot.json').read_text(encoding='utf-8'))
         sha = digest(snapshot)
         before_rows = snapshot_rows(snapshot)
     else:
         for filename in ('original.jsonl', 'projection.json'):
             require_regular_or_missing(directory / filename)
         raw = (directory / 'original.jsonl').read_bytes()
-        proj = json.loads((directory / 'projection.json').read_text())
+        proj = json.loads((directory / 'projection.json').read_text(encoding='utf-8'))
         sha = digest([digest(raw), proj])
         before_rows, _ = strict_parse(raw)
     if sha != manifest['sha']:
@@ -636,16 +636,16 @@ def handle(request):
         for name in ('manifest.json', 'snapshot.json') if entry['format'] == 'opencode' else ('manifest.json', 'original.jsonl', 'projection.json'):
             if require_regular_or_missing(directory / name) is None:
                 raise RequestError('备份不完整', 404)
-        manifest = json.loads((directory / 'manifest.json').read_text())
+        manifest = json.loads((directory / 'manifest.json').read_text(encoding='utf-8'))
         if manifest.get('session') != entry['id']:
             raise RequestError('备份不属于当前会话')
         if entry['format'] == 'opencode':
-            snapshot = json.loads((directory / 'snapshot.json').read_text())
+            snapshot = json.loads((directory / 'snapshot.json').read_text(encoding='utf-8'))
             sha = digest(snapshot)
         else:
             raw = (directory / 'original.jsonl').read_bytes()
             strict_parse(raw)
-            proj = json.loads((directory / 'projection.json').read_text())
+            proj = json.loads((directory / 'projection.json').read_text(encoding='utf-8'))
             sha = digest([digest(raw), proj])
         if sha != manifest['sha']:
             raise RequestError('备份校验失败，未执行还原')
