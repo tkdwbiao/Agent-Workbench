@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="ap-locale" content="">
+<meta name="ap-theme" content="">
+<meta name="ap-server-gen" content="">
+<title>Agent Workbench · Agent Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Cstyle%3E.s%7Bfill:%230F172A%7D.c%7Bfill:%232563EB%7D.p%7Bfill:%2394A3B8%7D@media(prefers-color-scheme:dark)%7B.s%7Bfill:%23F8FAFC%7D.c%7Bfill:%233B82F6%7D.p%7Bfill:%2364748B%7D%7D%3C/style%3E%3Cpath class='s' d='M13.5 6.5 4 16l9.5 9.5 4.8-4.8L13.6 16l4.7-4.7-4.8-4.8Z'/%3E%3Cpath class='c' d='M20.5 10.8 25.7 16l-5.2 5.2L15.3 16l5.2-5.2Z'/%3E%3Cpath class='p' d='M21.8 5.2 28.4 11.8l-2.3 2.3-6.6-6.6 2.3-2.3Z'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#F7F8FA">
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip.main">Skip to main content</a>
+
+<div class="shell">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a class="brand" href="#console" aria-label="Agent Workbench console" data-i18n-attr="aria-label:brand.aria">
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path class="mark-shell" d="M13.5 6.5 4 16l9.5 9.5 4.8-4.8L13.6 16l4.7-4.7-4.8-4.8Z"/>
+            <path class="mark-core" d="M20.5 10.8 25.7 16l-5.2 5.2L15.3 16l5.2-5.2Z"/>
+            <path class="mark-peel" d="M21.8 5.2 28.4 11.8l-2.3 2.3-6.6-6.6 2.3-2.3Z"/>
+          </svg>
+          <span class="brand-name">Agent Workbench</span>
+        </a>
+        <nav class="tabs" aria-label="Primary navigation" data-i18n-attr="aria-label:nav.aria">
+          <button type="button" data-page="console" aria-current="page" data-i18n="nav.console">Console</button>
+          <button type="button" data-page="library" data-i18n="nav.library">Personas</button>
+          <button type="button" data-page="sessions" data-i18n="nav.sessions">Sessions</button>
+          <button type="button" data-page="project" data-i18n="nav.project">Rule Files</button>
+          <button type="button" data-page="diagnostics" data-i18n="nav.diagnostics">Tests &amp; Logs</button>
+          <button type="button" data-page="settings" data-i18n="nav.settings">Settings</button>
+        </nav>
+      </div>
+      <div class="topbar-right">
+        <span id="connection" class="conn"><span class="conn-dot" aria-hidden="true"></span><span id="connection-text" data-i18n="conn.connecting">Connecting to local service</span></span>
+        <button type="button" id="version-badge" class="version" title="Check for updates" data-i18n="version.loading" data-i18n-attr="title:version.checkTitle">Loading…</button>
+        <button type="button" id="theme-toggle" class="icon-btn" title="Switch to dark mode" aria-label="Switch to dark mode" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <button type="button" id="refresh" class="icon-btn" title="Refresh status" aria-label="Refresh status" data-i18n-attr="title:refresh.title,aria-label:refresh.title">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
+        </button>
+        <button type="button" id="exit-btn" class="icon-btn" title="Stop local Agent Workbench service and close window" aria-label="Exit application" data-i18n-attr="title:exit.title,aria-label:exit.aria">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <main id="main" tabindex="-1">
+      <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+      <section id="page-console" class="page" aria-labelledby="console-title">
+        <section class="command-bar" aria-labelledby="persona-title">
+          <div class="command-top">
+            <div class="command-persona">
+              <div class="persona-topline">
+                <h2 id="persona-title" class="field-label" data-i18n="console.currentPersona">Current Persona</h2>
+                <strong id="current-persona" class="persona-name">—</strong>
+                <span id="current-mode" class="persona-meta" data-i18n="console.reading">Loading…</span>
+              </div>
+              <p id="persona-description" class="persona-desc" data-i18n="console.readingDesc">Loading persona description…</p>
+              <div class="persona-actions">
+                <label class="persona-switch" title="Switch Persona" data-i18n-attr="title:console.switchPersona">
+                  <span data-i18n="console.switchPersona">Switch Persona</span>
+                  <svg viewBox="0 0 12 12" width="11" height="11" fill="none" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <select id="persona-select" disabled aria-label="Switch Persona" data-i18n-attr="aria-label:console.switchPersona"></select>
+                </label>
+                <span class="action-sep" aria-hidden="true"></span>
+                <button type="button" id="edit-current" class="link" data-i18n="console.editBody">Edit</button>
+                <button type="button" id="quick-new-btn" class="link" data-i18n="console.newPersona">New</button>
+                <button type="button" id="quick-pull-btn" class="link" data-i18n="console.pullGithub">Pull from GitHub</button>
+              </div>
+            </div>
+
+            <div class="command-status">
+              <div class="scope-meter">
+                <p class="deck-scope"><strong id="scope-count">0</strong> / <span id="scope-total">0</span> <span data-i18n="console.managedRatio">managed</span></p>
+                <span id="coverage-strip" class="coverage" aria-hidden="true"></span>
+              </div>
+              <div class="deck-power">
+                <span id="power-status" class="pill" data-i18n="console.powerReading">Loading</span>
+                <button type="button" id="power" class="btn btn-ghost" disabled data-i18n="console.powerConnecting">Connecting…</button>
+                <button type="button" id="disarm-all" class="btn btn-ghost btn-quiet" title="Revoke all enabled prompt configurations and restore original files; persona files are kept" data-i18n="console.disarmAll" data-i18n-attr="title:console.disarmAllTitle">Disarm All</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="command-bottom">
+            <div class="mode-field">
+              <span class="field-label" id="mode-label" data-i18n="console.defaultMode">Default Mode</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="mode-label">
+                <label><input type="radio" name="mode" value="replace" checked><span data-i18n="mode.replace">Replace Identity</span></label>
+                <label><input type="radio" name="mode" value="strict"><span data-i18n="mode.strict">Persona Only</span></label>
+                <label><input type="radio" name="mode" value="append"><span data-i18n="mode.append">Append</span></label>
+              </div>
+              <p class="mode-hint" id="mode-hint" data-i18n="mode.hintDefault">Replaces the assistant identity while keeping host tools and rules.</p>
+            </div>
+            <div class="apply-actions">
+              <span id="draft-state" class="draft-state" data-i18n="console.powerReading">Loading</span>
+              <button type="button" id="reset-config" class="btn btn-ghost" disabled data-i18n="console.discardChanges">Discard</button>
+              <button type="submit" id="apply" class="btn btn-primary" form="config-form" disabled data-i18n="console.applyChanges">Apply Changes</button>
+            </div>
+          </div>
+        </section>
+
+        <form id="config-form" class="sr-only" aria-hidden="true" tabindex="-1">
+          <input type="hidden" name="mode-hidden" value="replace">
+        </form>
+
+        <section class="tools" aria-labelledby="console-title">
+          <div class="tools-head">
+            <div class="tools-title-wrap">
+              <div class="tools-title-row">
+                <h1 id="console-title" data-i18n="console.scopeTitle">Managed Targets</h1>
+                <span id="harness-count" class="target-count">0 targets</span>
+              </div>
+              <p id="scope-summary" class="tools-summary" data-i18n="console.detecting">Detecting installed AI clients…</p>
+            </div>
+            <div class="tools-controls">
+              <label class="target-search">
+                <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input id="harness-search" type="search" placeholder="Search tools, commands, or status" autocomplete="off" aria-label="Search managed targets" data-i18n-attr="placeholder:console.searchPlaceholder,aria-label:console.searchAria">
+              </label>
+              <div class="target-filters" role="group" aria-label="Filter managed targets" data-i18n-attr="aria-label:console.filterAria">
+                <button type="button" class="filter-chip is-active" data-filter="all" aria-pressed="true" data-i18n="console.filterAll">All</button>
+                <button type="button" class="filter-chip" data-filter="on" aria-pressed="false" data-i18n="console.filterOn">Managed</button>
+                <button type="button" class="filter-chip" data-filter="ready" aria-pressed="false" data-i18n="console.filterReady">Ready</button>
+              </div>
+              <label class="check"><input type="checkbox" id="show-all"><span data-i18n="console.showAll">Show uninstalled</span></label>
+              <label class="sr-only" for="batch-actions-select" data-i18n="console.batchAria">Batch actions</label>
+              <select id="batch-actions-select" class="select select-compact" title="Batch-configure managed targets or modes" data-i18n-attr="title:console.batchTitle">
+                <option value="" data-i18n="console.batchPlaceholder">Batch actions…</option>
+                <option value="enable-ready" data-i18n="console.batchEnableReady">Enable all ready tools</option>
+                <option value="disable-all" data-i18n="console.batchDisableAll">Disable all targets</option>
+                <option value="mode-preferred" data-i18n="console.batchModePreferred">Restore recommended modes</option>
+                <option value="mode-replace" data-i18n="console.batchModeReplace">Set all to "Replace Identity"</option>
+                <option value="mode-strict" data-i18n="console.batchModeStrict">Set all to "Persona Only"</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="target-console">
+            <div id="harness-list" class="tool-grid" role="region" aria-label="Managed targets list" data-i18n-attr="aria-label:console.targetListAria"></div>
+            <aside id="tool-drawer" class="drawer" aria-label="Target configuration details" data-i18n-attr="aria-label:console.drawerAria" hidden>
+              <div class="drawer-slash" aria-hidden="true"></div>
+              <div id="tool-detail" class="target-detail"></div>
+            </aside>
+          </div>
+        </section>
+
+        <details class="prefs" id="launch-settings">
+          <summary>
+            <span data-i18n="console.launchPrefs">CLI Launch Preference</span>
+            <span id="default-summary" class="prefs-value" data-i18n="console.unset">Not set</span>
+          </summary>
+          <div class="prefs-body">
+            <p class="hint" data-i18n="console.launchHint">Client launched when running agent-workbench directly in a terminal; does not affect the targets above.</p>
+            <form id="default-form" class="inline-form">
+              <label for="default-harness" class="sr-only" data-i18n="console.preferredClient">Preferred client</label>
+              <select id="default-harness" class="select"></select>
+              <button class="btn btn-primary" type="submit" data-i18n="console.save">Save</button>
+            </form>
+          </div>
+        </details>
+      </section>
+
+      <section id="page-library" class="page" aria-labelledby="library-title" hidden>
+        <div class="page-heading">
+          <div>
+            <h1 id="library-title" data-i18n="library.title">Personas</h1>
+            <p data-i18n="library.subtitle">The body is written into prompts; name and description are for management only.</p>
+          </div>
+          <div class="heading-actions">
+            <button id="pull-personas" class="btn btn-ghost" type="button" data-i18n="library.pullExternal">Pull External</button>
+            <button id="new-persona" class="btn btn-primary" type="button" data-i18n="library.newPersona">New Persona</button>
+          </div>
+        </div>
+
+        <div class="library">
+          <aside class="lib-list" aria-label="Persona list" data-i18n-attr="aria-label:library.listAria">
+            <label class="sr-only" for="persona-search" data-i18n="library.searchAria">Search personas</label>
+            <input id="persona-search" type="search" class="input" placeholder="Search name or description" data-i18n-attr="placeholder:library.searchPlaceholder">
+            <div id="persona-list" class="persona-list"></div>
+          </aside>
+
+          <section class="editor" aria-label="Persona editor" data-i18n-attr="aria-label:library.editorAria">
+            <div id="editor-empty" class="empty" data-i18n="library.editorEmpty">Select a persona on the left to view or edit its content.</div>
+            <form id="editor-form" hidden>
+              <div class="editor-head">
+                <h2 id="editor-title" data-i18n="library.editTitle">Edit Persona</h2>
+                <span id="editor-status" class="editor-status" data-i18n="library.unmodified">Unmodified</span>
+              </div>
+              <div class="field-grid">
+                <div class="field">
+                  <label for="edit-id" data-i18n="library.fieldId">ID</label>
+                  <input id="edit-id" class="input" required pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,63}" maxlength="64" autocomplete="off" spellcheck="false">
+                  <span class="hint" data-i18n="library.idHint">Letters, numbers, hyphens, underscores; cannot be changed after creation.</span>
+                </div>
+                <div class="field">
+                  <label for="edit-name" data-i18n="library.fieldName">Display Name</label>
+                  <input id="edit-name" class="input" autocomplete="off">
+                </div>
+              </div>
+              <div class="field">
+                <label for="edit-desc" data-i18n="library.fieldDesc">Description</label>
+                <input id="edit-desc" class="input" autocomplete="off">
+              </div>
+              <div class="field field-grow">
+                <label for="edit-body"><span data-i18n="library.fieldBody">Persona Content</span> <span id="char-count" class="hint"></span></label>
+                <textarea id="edit-body" class="input textarea" required spellcheck="false" rows="18"></textarea>
+              </div>
+              <details class="fine">
+                <summary data-i18n="library.advancedMeta">Advanced Metadata</summary>
+                <div class="field">
+                  <label for="edit-model" data-i18n="library.fieldModel">Suggested Models (comma-separated, leave blank for any)</label>
+                  <input id="edit-model" class="input" autocomplete="off">
+                </div>
+              </details>
+              <p id="editor-hint" class="hint"></p>
+              <div class="editor-actions">
+                <button id="delete-persona" class="btn btn-danger-quiet" type="button" data-i18n="library.delete">Delete</button>
+                <div class="heading-actions">
+                  <button id="save-persona" class="btn btn-ghost" type="submit" data-i18n="console.save">Save</button>
+                  <button id="save-apply" class="btn btn-primary" type="button" data-i18n="library.saveAndApply">Save &amp; Apply</button>
+                </div>
+              </div>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <section id="page-project" class="page" aria-labelledby="project-title" hidden>
+        <div class="page-heading">
+          <div>
+            <h1 id="project-title" data-i18n="project.title">Rule Files</h1>
+            <p data-i18n="project.subtitle">Append a managed persona block to project or global tool rule files; preserves original content and can be removed anytime.</p>
+          </div>
+        </div>
+
+        <div class="project-control-bar">
+          <div class="project-scope-switch">
+            <span class="field-label" id="rule-scope-label" data-i18n="project.scopeLabel">Scope</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="rule-scope-label">
+              <label><input type="radio" name="rule-scope" value="project" checked><span data-i18n="project.scopeProject">Current Project</span></label>
+              <label><input type="radio" name="rule-scope" value="global"><span data-i18n="project.scopeGlobal">Global Directory</span></label>
+            </div>
+          </div>
+          <div class="project-persona-field">
+            <label for="project-persona-select" class="field-label" data-i18n="project.personaLabel">Persona to Write</label>
+            <select id="project-persona-select" class="select select-compact"></select>
+          </div>
+        </div>
+
+        <div id="project-dir-wrap">
+          <div class="project-toolbar">
+            <div class="field project-dir-field">
+              <label for="project-dir" data-i18n="project.dirLabel">Project Directory</label>
+              <input id="project-dir" class="input" spellcheck="false" autocomplete="off" placeholder="e.g. /home/user/my-project" data-i18n-attr="placeholder:project.dirPlaceholder">
+            </div>
+            <button id="project-load" class="btn btn-primary" type="button" data-i18n="project.load">Load</button>
+            <button id="project-cwd" class="btn btn-ghost" type="button" data-i18n="project.cwd">Current Dir</button>
+          </div>
+          <div id="project-recent" class="project-recent" role="group" aria-label="Recent projects" data-i18n-attr="aria-label:project.recentAria"></div>
+        </div>
+
+        <div class="project-scope-bar" role="note" aria-label="Rule file behavior" data-i18n-attr="aria-label:project.noteAria">
+          <div class="project-scope-item">
+            <span class="project-scope-label" data-i18n="project.globalPersona">Global Persona</span>
+            <strong data-i18n="project.sysTakeover">System Prompt Injection</strong>
+            <small data-i18n="project.sysTakeoverDesc">Managed in Console, takes effect via each tool’s system entry</small>
+          </div>
+          <span class="project-scope-arrow" aria-hidden="true">→</span>
+          <div class="project-scope-item">
+            <span class="project-scope-label" data-i18n="project.ruleFiles">Rule Files</span>
+            <strong id="project-scope-heading" data-i18n="project.scopeProjectHeading">Rule files in current directory</strong>
+            <small id="project-scope-desc" data-i18n="project.scopeDesc">Appends a managed block at the end of existing rule files without altering original rules; removable anytime.</small>
+          </div>
+        </div>
+        <div id="project-targets" class="project-targets"><p class="empty" data-i18n="project.loading">Loading rule files…</p></div>
+        <p class="hint project-footnote" data-i18n="project.footnote">Rule files only affect the target project or global config directory; blocks are appended at the end without modifying existing rules. "Disarm All" does not touch project rules—click "Remove" here to revert cleanly.</p>
+      </section>
+
+      <section id="page-diagnostics" class="page" aria-labelledby="diagnostics-title" hidden>
+        <div class="page-heading">
+          <div>
+            <h1 id="diagnostics-title" data-i18n="diag.title">Tests &amp; Logs</h1>
+            <p data-i18n="diag.subtitle">Inspect configuration writes and actual request verification separately. Test runs never touch your active sessions.</p>
+          </div>
+          <div class="heading-actions">
+            <button id="sync-all" class="btn btn-ghost" data-i18n="diag.resyncAll">Re-sync Active Targets</button>
+          </div>
+        </div>
+
+        <section class="panel" aria-labelledby="report-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="report-title" data-i18n="diag.lastApply">Last Apply</h2>
+              <p id="report-meta" class="hint"></p>
+            </div>
+            <button id="retry-failed" class="btn btn-ghost" hidden data-i18n="diag.retryFailed">Retry Failed</button>
+          </div>
+          <div id="apply-results" class="result-list"><p class="empty" data-i18n="diag.noApplyYet">No apply records yet.</p></div>
+        </section>
+
+        <section class="panel" aria-labelledby="capture-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="capture-title" data-i18n="diag.captureTitle">Dry-Run Verification</h2>
+              <p class="hint" data-i18n="diag.captureSubtitle">Runs each tool in an isolated temporary directory with a test persona to verify whether requests carry the persona.</p>
+            </div>
+          </div>
+          <div id="capture-results"><p class="muted" data-i18n="diag.noCaptureYet">No verification report loaded yet.</p></div>
+        </section>
+
+        <details class="panel prefs">
+          <summary data-i18n="diag.runtimeState">Runtime State &amp; Paths</summary>
+          <div class="prefs-body">
+            <p class="hint" data-i18n="diag.runtimeHint">Targets without runtime confirmation are not marked as active in the current session. Reload the host after installing or updating plugins.</p>
+            <pre id="diagnostic-state" class="code-block"></pre>
+          </div>
+        </details>
+      </section>
+
+      <section id="page-sessions" class="page" aria-labelledby="sessions-title" hidden>
+        <div class="page-heading"><div>
+          <div class="session-title-row">
+            <h1 id="sessions-title" data-i18n="sessions.title">Session Management</h1>
+            <div id="session-heading-actions" class="session-heading-actions"></div>
+          </div>
+          <p data-i18n="sessions.subtitle">Detect, edit and clean local sessions, with previews and recoverable backups.</p>
+        </div></div>
+        <div id="session-manager"></div>
+      </section>
+
+      <section id="page-settings" class="page" aria-labelledby="settings-title" hidden>
+        <div class="page-heading">
+          <div>
+            <h1 id="settings-title" data-i18n="settings.title">Settings</h1>
+            <p data-i18n="settings.subtitle">Session AI, detection keywords, cleanup defaults, interface, desktop window, and WebDAV backup settings. AI requests are sent only when you test or rewrite.</p>
+          </div>
+        </div>
+
+        <div id="session-settings"></div>
+
+        <section class="panel" aria-labelledby="language-settings-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="language-settings-title" data-i18n="settings.languageTitle">Language</h2>
+              <p class="hint" data-i18n="settings.languageDesc">Auto follows LC_ALL / LC_MESSAGES / LANG and falls back to English outside Chinese locales.</p>
+            </div>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="language-select" data-i18n="settings.languageLabel">Interface Language</label>
+              <select id="language-select" class="select">
+                <option value="auto" data-i18n="settings.languageAuto">Auto (System Locale)</option>
+                <option value="en" data-i18n="settings.languageEn">English</option>
+                <option value="zh-CN" data-i18n="settings.languageZh">简体中文 (Chinese)</option>
+              </select>
+            </div>
+          </div>
+          <div class="settings-actions">
+            <button id="save-language" class="btn btn-primary" type="button" data-i18n="settings.saveLanguage">Save Language</button>
+            <span id="language-status" class="hint"></span>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="theme-settings-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="theme-settings-title" data-i18n="settings.themeTitle">Appearance</h2>
+              <p class="hint" data-i18n="settings.themeDesc">Auto follows your system light or dark preference; you can also toggle anytime from the top bar.</p>
+            </div>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="theme-select" data-i18n="settings.themeLabel">Theme</label>
+              <select id="theme-select" class="select">
+                <option value="auto" data-i18n="settings.themeAuto">Auto (Follow System)</option>
+                <option value="light" data-i18n="settings.themeLight">Light</option>
+                <option value="dark" data-i18n="settings.themeDark">Dark</option>
+              </select>
+            </div>
+          </div>
+          <div class="settings-actions">
+            <button id="save-theme" class="btn btn-primary" type="button" data-i18n="settings.saveTheme">Save Theme</button>
+            <span id="theme-status" class="hint"></span>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="desktop-settings-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="desktop-settings-title" data-i18n="settings.desktopTitle">Desktop Window</h2>
+              <p class="hint" data-i18n="settings.desktopSubtitle">Applies only when launched via desktop icon / executable; terminal runs of agent-workbench web are managed by the terminal.</p>
+            </div>
+            <span id="desktop-mode-badge" class="pill" data-i18n="console.powerReading">Loading</span>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="close-action" data-i18n="settings.closeActionLabel">When closing window</label>
+              <select id="close-action" class="select">
+                <option value="exit" data-i18n="settings.closeExit">Exit local service</option>
+                <option value="stay" data-i18n="settings.closeStay">Keep service in background (reconnect on next launch)</option>
+              </select>
+              <p class="hint" data-i18n="settings.closeHint">Takes effect immediately for the next window close.</p>
+            </div>
+            <label class="check"><input type="checkbox" id="confirm-close"><span data-i18n="settings.confirmClose">Confirm before closing window</span></label>
+          </div>
+          <div class="settings-actions">
+            <button id="save-desktop" class="btn btn-primary" type="button" data-i18n="settings.saveDesktop">Save Window Settings</button>
+            <span id="desktop-status" class="hint"></span>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="webdav-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="webdav-title" data-i18n="settings.webdavTitle">WebDAV Backup</h2>
+              <p class="hint" data-i18n="settings.webdavSubtitle">Backs up personas and settings (the WebDAV password in state.json is never included). Restore overwrites matching local files after saving a snapshot in backups/.</p>
+            </div>
+            <span id="backup-stamp" class="hint"></span>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="webdav-url" data-i18n="settings.webdavUrl">URL</label>
+              <input id="webdav-url" class="input" spellcheck="false" placeholder="https://dav.example.com/dav/">
+            </div>
+            <div class="field">
+              <label for="webdav-dir" data-i18n="settings.webdavDir">Remote Directory</label>
+              <input id="webdav-dir" class="input" spellcheck="false" placeholder="agent-purge">
+            </div>
+            <div class="field">
+              <label for="webdav-username" data-i18n="settings.webdavUsername">Username</label>
+              <input id="webdav-username" class="input" spellcheck="false" autocomplete="username">
+            </div>
+            <div class="field">
+              <label for="webdav-password" data-i18n="settings.webdavPassword">Password</label>
+              <input id="webdav-password" class="input" type="password" autocomplete="new-password" placeholder="Leave blank to keep unchanged" data-i18n-attr="placeholder:settings.webdavPasswordPlaceholder">
+            </div>
+          </div>
+          <div class="settings-actions">
+            <button id="webdav-save" class="btn btn-ghost" type="button" data-i18n="settings.webdavSaveTest">Save &amp; Test Connection</button>
+            <button id="webdav-backup" class="btn btn-primary" type="button" data-i18n="settings.webdavBackup">Back Up Now</button>
+            <button id="webdav-restore" class="btn btn-ghost" type="button" data-i18n="settings.webdavRestore">Restore from Backup</button>
+            <span id="webdav-status" class="hint"></span>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="foot" data-i18n="footer.note">Configuration writes and session activation are separate: refer to executor callbacks and request evidence.</footer>
+  </div>
+</div>
+
+<div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+<dialog id="import-dialog" class="modal">
+  <form id="import-form" method="dialog">
+    <div class="modal-head">
+      <h2 data-i18n="import.title">Pull Personas from External Source</h2>
+      <button type="button" id="close-import" class="icon-btn" aria-label="Close" data-i18n-attr="aria-label:import.closeAria"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <p class="hint" data-i18n="import.subtitle">Supports public GitHub repositories (owner/repo) or a local directory; imports .md prompt files and skips docs automatically.</p>
+    <div class="modal-body">
+      <div class="preset-row">
+        <span class="hint" data-i18n="import.recommended">Recommended</span>
+        <button type="button" class="chip chip-button" data-preset="ZiChuanLan/some-magic">ZiChuanLan/some-magic</button>
+      </div>
+      <div class="field">
+        <label for="import-source" data-i18n="import.sourceLabel">Source</label>
+        <input id="import-source" class="input" placeholder="owner/repo or /path/to/prompts" data-i18n-attr="placeholder:import.sourcePlaceholder" required autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="import-mirror" data-i18n="import.mirrorLabel">GitHub Mirror (Optional)</label>
+        <input id="import-mirror" class="input" placeholder="e.g. https://gh-proxy.com (leave blank for direct)" data-i18n-attr="placeholder:import.mirrorPlaceholder" autocomplete="off" spellcheck="false">
+        <span class="hint" data-i18n="import.mirrorHint">Proxy prefix for GitHub API &amp; raw files in restricted networks; saved locally and leave blank for direct access.</span>
+      </div>
+      <label class="check"><input type="checkbox" id="import-overwrite" checked><span data-i18n="import.overwrite">Overwrite existing IDs</span></label>
+      <div id="import-status" class="status-box" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" id="cancel-import" class="btn btn-ghost" data-i18n="import.cancel">Cancel</button>
+      <button type="submit" id="start-import" class="btn btn-primary" data-i18n="import.start">Start Pull</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="update-dialog" class="modal">
+  <div class="modal-head">
+    <h2 id="update-dialog-title" data-i18n="update.title">Update Available</h2>
+    <button type="button" id="close-update" class="icon-btn" aria-label="Close" data-i18n-attr="aria-label:import.closeAria"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <p class="hint" id="update-dialog-desc" data-i18n="update.desc">A newer version is available and can be upgraded in place.</p>
+  <div class="modal-body">
+    <div class="update-versions">
+      <span class="chip mono" id="update-current-tag">Current v0.0.0</span>
+      <span class="update-arrow" aria-hidden="true">→</span>
+      <span class="chip chip-good mono" id="update-latest-tag">Latest v0.0.0</span>
+      <span class="hint" id="update-source-label"></span>
+    </div>
+    <div id="update-changelog-box" class="update-changelog">
+      <div class="update-changelog-head" data-i18n="update.changelog">Release Notes</div>
+      <div id="update-changelog-text" class="update-changelog-text"></div>
+    </div>
+    <div id="update-command-box">
+      <div class="field-label" data-i18n="update.commandLabel">Terminal Upgrade Command</div>
+      <div class="command-row">
+        <code id="update-command-text">npm install -g agent-workbench@latest</code>
+        <button type="button" id="copy-update-command" class="btn btn-ghost" data-i18n="update.copy">Copy</button>
+      </div>
+    </div>
+    <div id="update-status" class="status-box" hidden></div>
+  </div>
+  <div class="modal-foot">
+    <button type="button" id="dismiss-update" class="btn btn-ghost" data-i18n="update.later">Later</button>
+    <a id="update-github-link" href="https://github.com/ZiChuanLan/agent-purge/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" data-i18n="update.releasePage">Release Page</a>
+    <button type="button" id="btn-do-upgrade" class="btn btn-primary" data-i18n="update.upgradeNow">Upgrade Now</button>
+  </div>
+</dialog>
+
+<dialog id="confirm-dialog" class="modal">
+  <form id="confirm-form" method="dialog">
+    <div class="modal-head">
+      <h2 id="confirm-dialog-title" data-i18n="confirm.title">Confirm Enabling Target</h2>
+      <button type="button" id="close-confirm" class="icon-btn" aria-label="Close" data-i18n-attr="aria-label:import.closeAria"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <p class="hint" data-i18n="confirm.desc">Enabling will rewrite the target tool’s system prompt and may strip built-in identity and restrictions.</p>
+    <div class="modal-body">
+      <div class="confirm-target">
+        <span class="hint" data-i18n="confirm.targetTool">Target Tool</span>
+        <strong id="confirm-harness-title">—</strong>
+        <span id="confirm-harness-badge" class="chip" data-i18n="confirm.badgeConfig">Config</span>
+      </div>
+      <div class="backup-note">
+        <strong data-i18n="confirm.backupTitle">Full backup before writing</strong>
+        <p data-i18n="confirm.backupDesc">A SHA256 snapshot of every modified file is saved before writing and restored byte-for-byte when disabled. Your personas and custom edits remain safe.</p>
+      </div>
+      <div class="legal-note">
+        <strong data-i18n="confirm.legalTitle">Notice</strong>
+        <p data-i18n="confirm.legalDesc">For local lawful persona customization and model instruction research only. Enabling strips or rewrites host built-in system prompts; please comply with each software’s terms of use and take responsibility for generated output.</p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" id="cancel-confirm" class="btn btn-ghost" data-i18n="confirm.cancel">Cancel</button>
+      <button type="submit" id="btn-do-confirm" class="btn btn-primary" data-i18n="confirm.submit">Confirm &amp; Enable</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,95 @@
+{
+  "name": "agent-workbench",
+  "version": "0.2.39",
+  "description": "Local workbench for coding agents: personas, project rules, and session detection, editing, cleanup and restore.",
+  "type": "module",
+  "bin": {
+    "agent-workbench": "bin/agent-workbench.mjs",
+    "agent-purge": "bin/agent-purge.mjs"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "backends",
+    "web/server.mjs",
+    "web/ui.html",
+    "web/app.js",
+    "web/model.mjs",
+    "web/i18n.mjs",
+    "web/styles.css",
+    "web/assets",
+    "bench",
+    "matrix.json",
+    "README.md",
+    "CONTRIBUTING.md",
+    "docs/reference",
+    "docs/guide",
+    "docs/index.md",
+    "docs/releasing.md",
+    "docs/LEGAL.md",
+    "docs/images",
+    "magpie-plugin/README.md",
+    "LICENSE",
+    "session_engine",
+    "web/sessions.js",
+    "docs/guide/sessions.md",
+    "web/session-model.mjs"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build-js.mjs",
+    "build:js": "node scripts/build-js.mjs",
+    "build:setup": "node scripts/build-js.mjs && node scripts/build-setup.mjs",
+    "build:exe": "node scripts/build-exe.mjs",
+    "build:dmg": "node scripts/build-dmg.mjs",
+    "build:linux": "node scripts/build-linux.mjs",
+    "web": "node bin/agent-workbench.mjs web",
+    "matrix": "node bin/agent-workbench.mjs matrix",
+    "detect": "node bin/agent-workbench.mjs detect",
+    "test": "node scripts/test.mjs",
+    "check:repo": "node scripts/check-repo.mjs",
+    "test:harness": "node bench/capture-system.mjs --hot",
+    "test:ui": "playwright test",
+    "test:package": "node scripts/check-package.mjs",
+    "test:artifacts": "node scripts/check-artifacts.mjs",
+    "test:linux-artifacts": "node scripts/check-linux-artifacts.mjs",
+    "release:checksums": "node scripts/release-checksums.mjs",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs"
+  },
+  "keywords": [
+    "system-prompt",
+    "codex",
+    "claude",
+    "opencode",
+    "dsh",
+    "deepseek-harness",
+    "coding-agent",
+    "pi",
+    "persona",
+    "prompt-injection",
+    "session-management",
+    "session-cleanup",
+    "agent-workbench"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tkdwbiao/Agent-Workbench.git"
+  },
+  "homepage": "https://github.com/tkdwbiao/Agent-Workbench#readme",
+  "bugs": {
+    "url": "https://github.com/tkdwbiao/Agent-Workbench/issues"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.64.1",
+    "vitepress": "1.6.4"
+  },
+  "agentWorkbench": {
+    "npmUpdates": false
+  }
+}

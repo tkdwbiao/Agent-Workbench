@@ -1,0 +1,323 @@
+name: release
+
+# 发布只能由版本 tag 或维护者手动触发。
+# 只发布本仓库 GitHub Release；npm tarball 作为离线附件，不发布到 npm registry。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '已存在的发布 tag，例如 v0.2.39'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Verify release tag before building
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(node scripts/check-release.mjs)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: validate
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        node: [20, 22, 24]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci --ignore-scripts
+      - run: npm run check:repo
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: npm test
+      - run: npm run test:package
+
+  build:
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.4'
+      - run: npm ci --ignore-scripts
+      - name: Install Windows build tools
+        shell: pwsh
+        run: |
+          choco install mingw innosetup --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Toolchain installation failed' }
+          $mingw = 'C:\ProgramData\chocolatey\lib\mingw'
+          $gcc = Get-ChildItem -LiteralPath $mingw -Filter gcc.exe `
+            -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($gcc) { $gcc.DirectoryName >> $env:GITHUB_PATH }
+          'C:\ProgramData\chocolatey\bin' >> $env:GITHUB_PATH
+      - run: npm run build:setup
+      - run: npm run build:exe
+      - run: npm run test:artifacts
+      - name: Clean-runner install, run, uninstall and preserve user data
+        shell: pwsh
+        run: ./scripts/check-installer.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: windows-installer-evidence
+          path: |
+            ${{ runner.temp }}/ap-installer-*/acceptance.json
+            ${{ runner.temp }}/ap-installer-*/*.log
+          if-no-files-found: ignore
+      - run: npm run release:checksums
+      - run: npm run test:package
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-assets
+          path: |
+            dist/agent-purge-*.zip
+            dist/agent-purge-*-setup.exe
+            dist/agent-purge.exe
+            dist/standalone-manifest.json
+            dist/SHA256SUMS.txt
+            out/package/*.tgz
+          if-no-files-found: error
+          retention-days: 14
+
+  build_mac:
+    needs: verify
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.4'
+      - run: npm ci --ignore-scripts
+      - run: npm run build:dmg
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-assets-mac
+          path: |
+            dist/agent-purge-*-darwin-*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+
+  build_linux:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.4'
+      - run: npm ci --ignore-scripts
+      # AppImage 只是可选项：下载失败时脚本会跳过，tar.gz 与 .deb 不受影响。
+      - name: Fetch appimagetool (optional)
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL --retry 3 --connect-timeout 20 -o "$HOME/.local/bin/appimagetool" \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage \
+            || { echo "appimagetool 获取失败，本次跳过 AppImage"; exit 0; }
+          chmod +x "$HOME/.local/bin/appimagetool"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: npm run build:linux
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-assets-linux
+          path: |
+            dist/agent-purge-*-linux-*
+            dist/linux-manifest.json
+          if-no-files-found: error
+          retention-days: 14
+
+  verify_linux:
+    needs: build_linux
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-assets-linux
+          path: dist
+      - run: npm run test:linux-artifacts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: linux-acceptance-${{ matrix.os }}
+          path: out/linux-acceptance
+          if-no-files-found: ignore
+
+  publish:
+    needs: [validate, build, build_mac, build_linux, verify_linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-assets
+          path: release-assets
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-assets-mac
+          path: release-assets/dist
+      - name: Append macOS checksums
+        run: |
+          set -euo pipefail
+          (
+            cd release-assets/dist
+            sha256sum agent-purge-"${RELEASE_TAG#v}"-darwin-*.dmg >> SHA256SUMS.txt
+          )
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-assets-linux
+          path: release-assets/dist
+      - name: Append Linux checksums
+        run: |
+          set -euo pipefail
+          (
+            cd release-assets/dist
+            sha256sum agent-purge-"${RELEASE_TAG#v}"-linux-* >> SHA256SUMS.txt
+          )
+      - name: Verify version and include offline package checksums
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$RELEASE_TAG" = "v$VERSION"
+          test "$(node -p "require('./package.json').version")" = "$VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cp "release-assets/out/package/agent-workbench-$VERSION.tgz" release-assets/dist/
+          (
+            cd release-assets/dist
+            sha256sum "agent-workbench-$VERSION.tgz" >> SHA256SUMS.txt
+            sha256sum --check SHA256SUMS.txt
+          )
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          CREATE_NOTES=("--generate-notes")
+          EDIT_NOTES=()
+          if [ -f "docs/releases/$RELEASE_TAG.md" ]; then
+            CREATE_NOTES=("--notes-file" "docs/releases/$RELEASE_TAG.md")
+            EDIT_NOTES=("${CREATE_NOTES[@]}")
+          elif [ -f "docs/releases/v$VERSION.md" ]; then
+            CREATE_NOTES=("--notes-file" "docs/releases/v$VERSION.md")
+            EDIT_NOTES=("${CREATE_NOTES[@]}")
+          fi
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --title "Agent Workbench v$VERSION" \
+              "${CREATE_NOTES[@]}" --verify-tag
+          else
+            gh release edit "$RELEASE_TAG" \
+              --title "Agent Workbench v$VERSION" \
+              "${EDIT_NOTES[@]}"
+          fi
+          ASSETS=(
+            "release-assets/dist/agent-workbench-$VERSION.tgz"
+            "release-assets/dist/agent-purge-$VERSION.zip"
+            "release-assets/dist/agent-purge-$VERSION-setup.exe"
+            "release-assets/dist/agent-purge.exe"
+            "release-assets/dist/agent-purge-$VERSION-darwin-arm64.dmg"
+            "release-assets/dist/agent-purge-$VERSION-darwin-x64.dmg"
+            "release-assets/dist/agent-purge-$VERSION-linux-x64"
+            "release-assets/dist/agent-purge-$VERSION-linux-arm64"
+            "release-assets/dist/agent-purge-$VERSION-linux-x64.tar.gz"
+            "release-assets/dist/agent-purge-$VERSION-linux-arm64.tar.gz"
+            "release-assets/dist/agent-purge-$VERSION-linux-x64.deb"
+            "release-assets/dist/agent-purge-$VERSION-linux-arm64.deb"
+            "release-assets/dist/standalone-manifest.json"
+            "release-assets/dist/linux-manifest.json"
+            "release-assets/dist/SHA256SUMS.txt"
+          )
+          # AppImage 依赖 runner 上能否取到 appimagetool，有产物才上传。
+          for image in release-assets/dist/agent-purge-"$VERSION"-linux-*.AppImage; do
+            [ -e "$image" ] && ASSETS+=("$image")
+          done
+          gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
