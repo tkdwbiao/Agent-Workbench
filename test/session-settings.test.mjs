@@ -13,6 +13,7 @@ const previous={HOME:process.env.HOME,USERPROFILE:process.env.USERPROFILE,AGENT_
 process.env.HOME=process.env.USERPROFILE=root;process.env.AGENT_PURGE_HOME=join(root,'data');
 test.after(()=>{Object.assign(process.env,previous);rmSync(root,{recursive:true,force:true});});
 test('migrates original AI/keywords/defaults once, masks keys, persists and detects conflicts',()=>{
+  assert.equal(legacySessionSettingsPath(),join(root,'.codex-patcher','config.json'),'legacy settings must stay inside the temporary HOME before any write');
   mkdirSync(join(root,'.codex-patcher'));
   const original={ai_enabled:true,ai_endpoint:'http://127.0.0.1:10001/v1',ai_key:'fixture-private-key',ai_model:'fixture-model',custom_keywords:{zh:['原项目中文'],en:['original phrase']},mock_response:'旧默认文本',clean_reasoning:false,unrelated:'do not import'};
   writeFileSync(legacySessionSettingsPath(),JSON.stringify(original));

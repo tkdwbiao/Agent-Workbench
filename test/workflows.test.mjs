@@ -60,16 +60,20 @@ test('CI retains matrix test logs while propagating pipeline failures', () => {
   assert.ok(workflow.includes('name: test-logs-${{ matrix.os }}-node-${{ matrix.node }}'));
 });
 
-test('documentation checks run without Pages and deployments require explicit opt-in', () => {
-  const workflow = read('.github/workflows/docs.yml');
-  assert.match(workflow, /pull_request:/);
-  assert.match(workflow, /default: false/);
-  assert.match(workflow, /run: npm ci --ignore-scripts/);
-  const deploy = workflow.slice(workflow.indexOf('\n  deploy:\n'));
-  assert.match(deploy, /if: github.event_name != 'pull_request' && \(vars.DEPLOY_DOCS == 'true' \|\| inputs.deploy == true\)/);
-  assert.match(deploy, /pages: write/);
-  assert.doesNotMatch(workflow.slice(0, workflow.indexOf('\n  deploy:\n')), /pages: write|id-token: write|uses: actions\/configure-pages/);
-});
+for (const [name, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
+  test(`documentation checks run without Pages and deployments require explicit opt-in (${name})`, () => {
+    const workflow = read('.github/workflows/docs.yml').replace(/\r?\n/g, newline);
+    assert.match(workflow, /pull_request:/);
+    assert.match(workflow, /default: false/);
+    assert.match(workflow, /run: npm ci --ignore-scripts/);
+    const deployStart = workflow.search(/\r?\n  deploy:\r?\n/);
+    assert.notEqual(deployStart, -1, 'the deploy job must exist with either checkout line ending');
+    const deploy = workflow.slice(deployStart);
+    assert.match(deploy, /if: github.event_name != 'pull_request' && \(vars.DEPLOY_DOCS == 'true' \|\| inputs.deploy == true\)/);
+    assert.match(deploy, /pages: write/);
+    assert.doesNotMatch(workflow.slice(0, deployStart), /pages: write|id-token: write|uses: actions\/configure-pages/);
+  });
+}
 
 test('all standalone targets stage the complete session resources without basename collisions', () => {
   const work = mkdtempSync(join(tmpdir(), 'aw-compiled-resources-'));

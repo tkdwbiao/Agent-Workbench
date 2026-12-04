@@ -6,6 +6,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -168,18 +169,18 @@ class SessionEngineTest(unittest.TestCase):
 
     def test_opencode_child_sessions_excluded_with_optional_schema_column(self):
         db = self.root / 'oc.db'
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             conn.executescript('''CREATE TABLE project(id TEXT PRIMARY KEY,name TEXT,worktree TEXT);
             CREATE TABLE session(id TEXT PRIMARY KEY,title TEXT,directory TEXT,time_created INTEGER,time_updated INTEGER,project_id TEXT,parent_id TEXT);''')
             for sid, parent in [('main',None),('legacy-main',''),('child','main')]:
                 conn.execute('INSERT INTO session VALUES (?,?,?,1,1,NULL,?)',(sid,sid,'/project',parent))
         rows = [row for row in b.inventory()[0] if row['format']=='opencode']
         self.assertEqual({row['session_id'] for row in rows},{'main','legacy-main'})
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             self.assertEqual(conn.execute('SELECT count(*) FROM session').fetchone()[0],3)
 
     def test_opencode_recent_range_handles_seconds_and_milliseconds_without_including_children(self):
-        with sqlite3.connect(self.root / 'oc.db') as conn:
+        with closing(sqlite3.connect(self.root / 'oc.db')) as conn, conn:
             conn.executescript('''CREATE TABLE project(id TEXT PRIMARY KEY,name TEXT,worktree TEXT);
             CREATE TABLE session(id TEXT PRIMARY KEY,title TEXT,directory TEXT,time_created INTEGER,time_updated INTEGER,project_id TEXT,parent_id TEXT);''')
             for sid, updated, parent in [('seconds',2000000000,None), ('millis',2000000000000,''), ('old',1,None), ('child',2000000000000,'seconds')]:
@@ -287,7 +288,7 @@ class SessionEngineTest(unittest.TestCase):
         ]
         raw = ('\n'+'\n'.join(json.dumps(r) for r in rows)+'\n').encode()
         self.path.write_bytes(raw)
-        with sqlite3.connect(b.projection_db()) as conn:
+        with closing(sqlite3.connect(b.projection_db())) as conn, conn:
             conn.executescript('''CREATE TABLE thread_items(thread_id TEXT,turn_id TEXT,item_id TEXT,rollout_ordinal INTEGER,created_at_ms INTEGER,item_json TEXT,item_type TEXT,updated_at_ordinal INTEGER,started_at_ms INTEGER,completed_at_ms INTEGER,PRIMARY KEY(thread_id,turn_id,item_id));
             CREATE TABLE thread_history_projection_state(thread_id TEXT PRIMARY KEY,next_rollout_byte_offset INTEGER,next_rollout_ordinal INTEGER);''')
             for item_id, text in [('u1-ui','sensitive input'),('u2','sensitive input')]:
@@ -394,7 +395,7 @@ class SessionEngineTest(unittest.TestCase):
         # Use the exact desktop projection schema expected by the imported syncer.
         db = b.projection_db()
         tid = b.thread_id_from_path(str(self.path))
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             conn.executescript('''CREATE TABLE thread_items(thread_id TEXT,turn_id TEXT,item_id TEXT,rollout_ordinal INTEGER,created_at_ms INTEGER,item_json TEXT,item_type TEXT,updated_at_ordinal INTEGER,started_at_ms INTEGER,completed_at_ms INTEGER,PRIMARY KEY(thread_id,turn_id,item_id));
             CREATE TABLE thread_history_projection_state(thread_id TEXT PRIMARY KEY,next_rollout_byte_offset INTEGER,next_rollout_ordinal INTEGER);''')
             conn.execute('INSERT INTO thread_items VALUES (?,?,?,?,?,?,?,?,?,?)',(tid,'turn','a',1,0,json.dumps({'type':'agentMessage','text':'Normal reply'}),'agentMessage',1,0,0))
@@ -409,7 +410,7 @@ class SessionEngineTest(unittest.TestCase):
         self.request('restore',expected_revision=result['new_revision'],backup_id=result['backup']['id'])
         self.assertEqual(b.projection(self.entry),before)
         opts = self.options()
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             conn.execute('UPDATE thread_items SET updated_at_ordinal=9 WHERE item_id="a"')
         with self.assertRaises(b.RequestError) as ctx:
             self.request('preview',**opts)
@@ -417,7 +418,7 @@ class SessionEngineTest(unittest.TestCase):
 
     def test_opencode_patch_and_restore_is_session_scoped(self):
         db = self.root / 'oc.db'
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             conn.executescript('''CREATE TABLE project(id TEXT PRIMARY KEY,name TEXT,worktree TEXT);
             CREATE TABLE session(id TEXT PRIMARY KEY,title TEXT,directory TEXT,time_created INTEGER,time_updated INTEGER,project_id TEXT);
             CREATE TABLE message(id TEXT PRIMARY KEY,session_id TEXT,data TEXT,time_created INTEGER);
@@ -437,19 +438,19 @@ class SessionEngineTest(unittest.TestCase):
         self.assertEqual(len(diff['changes']),1)
         content=self.request('detail')['messages'][0]['text']
         self.assertEqual(content.strip(),'new')
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             parts=[json.loads(r[0]) for r in conn.execute('SELECT data FROM part WHERE session_id="s1"')]
             self.assertEqual([p['text'] for p in parts if p['type']=='text'],['new',''])
             self.assertTrue(any(p['type']=='tool' for p in parts))
             conn.execute('UPDATE part SET data=? WHERE id="s21"',(json.dumps({'type':'text','text':'other changed'}),))
         self.request('restore',expected_revision=result['new_revision'],backup_id=result['backup']['id'])
         self.assertEqual(b.load(self.entry)['snapshot'],before)
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             self.assertIn('other changed',conn.execute('SELECT data FROM part WHERE id="s21"').fetchone()[0])
 
     def test_clear_opencode_user_text_preserves_parts_metadata_and_other_session(self):
         db=self.root/'oc.db'
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             conn.executescript('''CREATE TABLE project(id TEXT PRIMARY KEY,name TEXT,worktree TEXT);
             CREATE TABLE session(id TEXT PRIMARY KEY,title TEXT,directory TEXT,time_created INTEGER,time_updated INTEGER,project_id TEXT);
             CREATE TABLE message(id TEXT PRIMARY KEY,session_id TEXT,data TEXT,time_created INTEGER);
@@ -465,7 +466,7 @@ class SessionEngineTest(unittest.TestCase):
         line=next(m['line'] for m in self.request('detail')['messages'] if m['role']=='user')
         preview,result=self.apply(dict(expected_revision=self.request('detail')['revision'],selected_lines=[],user_clear_lines=[line],clean_reasoning=False))
         self.assertEqual(preview['user_cleared'],1)
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             self.assertEqual(json.loads(conn.execute('SELECT data FROM part WHERE id="oneu0"').fetchone()[0]),{'type':'text','text':'','metadata':'preserve'})
             self.assertEqual(json.loads(conn.execute('SELECT data FROM part WHERE id="otheru0"').fetchone()[0])['text'],'sensitive input')
             self.assertEqual(json.loads(conn.execute('SELECT data FROM part WHERE id="onea0"').fetchone()[0])['text'],'sensitive input')

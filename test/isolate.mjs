@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { isolatedEnv } from "../lib/environment.mjs";
 const root = mkdtempSync(join(tmpdir(), "ap-test-env-"));
 export function isolate(dir) {
-	process.env = isolatedEnv(dir);
+	// Preserve Node's native environment object: os.homedir() reads the OS
+	// environment, not a plain object assigned to process.env.
+	const env = isolatedEnv(dir);
+	for (const key of Object.keys(process.env)) delete process.env[key];
+	Object.assign(process.env, env);
 	Object.assign(process.env, { HOME: dir, USERPROFILE: dir, AGENT_PURGE_HOME: join(dir, ".agent-purge"),
 		PI_CODING_AGENT_DIR: join(dir, ".pi", "agent"), PI_HOME: join(dir, ".pi", "agent"), OMP_HOME: join(dir, ".omp"),
 		CODEX_HOME: join(dir, ".codex"), CLAUDE_CONFIG_DIR: join(dir, ".claude"), CODEBUDDY_HOME: join(dir, ".codebuddy"),
